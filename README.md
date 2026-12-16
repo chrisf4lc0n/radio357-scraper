@@ -143,8 +143,9 @@ Two host dirs, bind-mounted as `/app` and `/streams`:
 
 Semantic-ish, tag-driven; every tag builds the GHCR image.
 
-- **Patch `v0.1.x`** — fixes that change no behaviour, no env var, no feed format.
-- **Minor `v0.N`** — new feature, UI change, new env var, or *additive* feed change
+- **Patch `v0.N.x`** — fixes and small UI tweaks (styling, labels, layout niggles,
+  wrap widths) that change no behaviour, no env var, no feed format.
+- **Minor `v0.N`** — new feature, new env var, or *additive* feed change
   (new field). Bump when the change is user-visible or operational.
 - **Major `vN.0`** — breaking change: feed field removed/renamed, env var renamed or
   dropped, data layout migration required.
