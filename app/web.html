@@ -1,0 +1,147 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Radio 357 Scraper</title>
+<style>
+:root{--bg:#111;--fg:#eee;--mut:#999;--card:#1b1b1b;--line:#333;--acc:#e30613;--in:#222}
+html[data-theme=light]{--bg:#f5f5f5;--fg:#111;--mut:#666;--card:#fff;--line:#ddd;--in:#eee}
+body{font-family:system-ui,sans-serif;margin:0;background:var(--bg);color:var(--fg)}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
+header img{height:34px}
+html[data-theme=light] header img{filter:invert(1)}
+header h1{font-size:1.05rem;margin:0;font-weight:600}
+.spacer{flex:1}
+button{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+.days{display:flex;gap:6px;overflow-x:auto;padding:10px 16px;border-bottom:1px solid var(--line)}
+.days button{white-space:nowrap}
+.days button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+main{padding:12px 16px}
+.row{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row img{width:44px;height:44px;object-fit:cover;border-radius:6px}
+.t{flex:1;min-width:200px}
+.t b{display:block}
+.t span{color:var(--mut);font-size:.85rem}
+.url{font-size:.75rem;color:var(--mut);word-break:break-all;max-width:340px}
+input[type=number]{background:var(--in);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px;width:70px}
+.ep{width:100%;padding:4px 0 4px 54px;color:var(--mut);font-size:.8rem;display:flex;gap:8px;align-items:center}
+.msg{color:var(--acc);font-size:.85rem;padding:6px 16px}
+@media (max-width:640px){
+ .url{width:100%;max-width:none}
+ .row{align-items:flex-start}
+}
+</style></head><body>
+<header>
+<img src="https://cdn.brandfetch.io/domain/radio357.pl/fallback/lettermark/theme/dark/h/400/w/400/icon?c=1bfwsmEH20zzEfSNTed" alt="Radio 357">
+<h1>Radio 357 Scraper</h1><div class="spacer"></div>
+<button id="themeBtn" onclick="toggleTheme()" title="Toggle theme">☾</button>
+<button onclick="opml()">OPML</button>
+<button id="recBtn" onclick="saveToggle()">Save</button>
+</header>
+<div class="days" id="days"></div>
+<div class="msg" id="msg"></div>
+<main id="rows"></main>
+<footer style="padding:14px 16px;border-top:1px solid var(--line);color:var(--mut);font-size:.8rem">
+This project exists so you can record your favourite shows locally and feed them to your
+favourite podcast app, keeping them organised instead of using the official one.
+If you love the radio like I do, support it:
+<a href="https://radio357.pl/lp/wesprzyj-radio-357/" target="_blank" style="color:var(--acc)">radio357.pl/lp/wesprzyj-radio-357</a>
+</footer>
+<script>
+const DOW={ND:'SUN',PN:'MON',WT:'TUE','ŚR':'WED',CZ:'THU',PT:'FRI',SB:'SAT'};
+let DATA=null, CUR=0, INIT=false
+const origin=location.origin;
+function theme(){return document.documentElement.dataset.theme||'dark'}
+function paint(){document.getElementById('themeBtn').textContent=theme()==='dark'?'☾':'☀'}
+function toggleTheme(){
+  document.documentElement.dataset.theme = theme()==='dark'?'light':'dark';
+  localStorage.setItem('r357theme',document.documentElement.dataset.theme);
+  paint();
+}
+(function(){const t=localStorage.getItem('r357theme')||
+  (matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');
+  document.documentElement.dataset.theme=t;})();
+paint();
+async function load(){
+  DATA=await(await fetch('/api/shows')).json();
+  if(!INIT){
+    INIT=true
+    const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Warsaw'});
+    const i=DATA.days.findIndex(d=>d.date===today);
+    if(i>=0)CUR=i;
+  }
+  const d=document.getElementById('days'); d.innerHTML='';
+  DATA.days.forEach((day,i)=>{
+    const b=document.createElement('button');
+    b.textContent=`${day.date} ${DOW[day.day.replace('.','')]||day.day}`;
+    b.className=i===CUR?'on':'';
+    b.onclick=()=>{CUR=i;load()};
+    d.appendChild(b);
+  });
+  render();
+}
+function render(){
+  const day=DATA.days[CUR]; const m=document.getElementById('rows'); m.innerHTML='';
+  if(!day){m.textContent='No day selected';return}
+  for(const s of day.slots){
+    const url=`${origin}/${s.slug}/feed.xml`;
+    const r=document.createElement('div'); r.className='row';
+    r.innerHTML=`<img src="${s.cover}"><div class="t"><b><a href="https://radio357.pl/podcasty/audycje/${s.slug}" target="_blank" style="color:inherit">${s.time} ${s.title}</a></b><span>${s.author||''}</span></div>
+      <div class="url">${url}</div>
+      <button onclick="cp('${url}')">Copy</button>
+      <input type="number" min="1" data-ret="${s.slug}" placeholder="Unlimited" title="Keep last N episodes">
+      <input type="checkbox" data-slug="${s.slug}" ${s.selected?'checked':''}>
+      <button onclick="del('${s.slug}')">Delete</button>`;
+    m.appendChild(r);
+    const ret=r.querySelector('input[type=number]');
+    ret.value=(DATA.sel&&DATA.sel[s.slug]&&DATA.sel[s.slug].max_episodes)||'';
+    if(s.selected) episodes(s.slug,m);
+  }
+}
+async function episodes(slug,m){
+  const items=await(await fetch('/api/episodes?slug='+slug)).json();
+  for(const it of items){
+    const e=document.createElement('div'); e.className='ep';
+    e.innerHTML=`<span>${it.date} ${it.title.replace(/^[0-9-]+ — /,'')}</span>
+      <button onclick="delEp('${slug}','${it.file}')">×</button>`;
+    m.appendChild(e);
+  }
+}
+async function saveToggle(){
+  await save();
+  const st=await(await fetch('/api/record')).json();
+  const cmd=st.stopping?'start':'stop';
+  const r=await(await fetch('/api/record',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd})})).json();
+  flash(r.stopping?'Saved — recording stopped':'Saved — recording');
+}
+function cp(u){navigator.clipboard.writeText(u);flash('Copied')}
+function flash(t){const m=document.getElementById('msg');m.textContent=t;setTimeout(()=>m.textContent='',1500)}
+async function save(){
+  const shows={};
+  document.querySelectorAll('input[data-slug]').forEach(i=>{
+    shows[i.dataset.slug]={enabled:i.checked};
+    const ret=document.querySelector(`input[type=number][data-ret="${i.dataset.slug}"]`);
+    if(ret&&ret.value)shows[i.dataset.slug].max_episodes=+ret.value;
+  });
+  await fetch('/api/selection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shows})});
+  flash('Saved');
+}
+async function del(slug){
+  if(!confirm('Delete show folder and all recordings?'))return;
+  await fetch('/api/show?slug='+slug,{method:'DELETE'});flash('Deleted '+slug);load();
+}
+async function delEp(slug,file){
+  await fetch(`/api/episode?slug=${slug}&file=${encodeURIComponent(file)}`,{method:'DELETE'});
+  flash('Deleted '+file);load();
+}
+function opml(){
+  const feeds=[...document.querySelectorAll('input[data-slug]:checked')]
+    .map(i=>({slug:i.dataset.slug,title:(DATA.days[CUR].slots.find(s=>s.slug===i.dataset.slug)||{}).title||i.dataset.slug}));
+  const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><title>Radio 357 recordings</title></head><body>`+
+    feeds.map(f=>`<outline type="rss" text="${f.title}" xmlUrl="${origin}/${f.slug}/feed.xml"/>`).join('')+
+    `</body></opml>`;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([xml],{type:'text/x-opml'}));
+  a.download='radio357.opml';a.click();
+}
+load();
+</script></body></html>
