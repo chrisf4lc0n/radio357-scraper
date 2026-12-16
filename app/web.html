@@ -71,6 +71,15 @@ async function load(){
     if(i>=0)CUR=i;
   }
   const d=document.getElementById('days'); d.innerHTML='';
+  const lab=document.createElement('span');
+  lab.textContent='SCHEDULE:';
+  lab.style.cssText='font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);align-self:center;margin-right:4px';
+  d.appendChild(lab);
+  const tb=document.createElement('button');
+  tb.textContent='TODAY';
+  tb.style.cssText='background:var(--acc);color:#fff;border:none;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:.8rem';
+  tb.onclick=()=>{const t=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Warsaw'});const i=DATA.days.findIndex(x=>x.date===t);if(i>=0){CUR=i;load();}};
+  d.appendChild(tb);
   DATA.days.forEach((day,i)=>{
     const b=document.createElement('button');
     b.textContent=`${day.date} ${DOW[day.day.replace('.','')]||day.day}`;
@@ -92,7 +101,7 @@ function renderSubs() {
       <span style="font-weight:600">${names[k] || k}</span>
       <span style="font-size:.7rem;color:var(--mut)">${times[k] || ''}</span>
       <input type="number" min="1" placeholder="∞" title="Keep last N" style="width:52px;font-size:.7rem;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:2px 4px" value="${(DATA.sel[k]&&DATA.sel[k].max_episodes)||''}" onchange="setRet('${k}',this.value)">
-      <button style="font-size:.7rem;color:var(--acc);background:none;border:none;cursor:pointer" onclick="cp('${location.origin}/streams/${k}/feed.xml')">feed</button>
+      <button style="font-size:.7rem;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:2px 8px;cursor:pointer" onclick="cp('${location.origin}/streams/${k}/feed.xml')">Copy</button>
       <button style="font-size:.8rem;color:var(--mut);background:none;border:none;cursor:pointer" title="Remove" onclick="unsub('${k}')">×</button></span>`).join('')
     : '<span style="font-size:.8rem;color:var(--mut)">No subscriptions yet — tick shows below.</span>';
 }
