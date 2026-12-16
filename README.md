@@ -139,6 +139,13 @@ Milestones:
 Bump rule: commit the version-line change in the same commit as the tag; never tag
 without the README version line matching.
 
+## Credits
+
+Code solely created with [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+(the uncensored fine-tune, served locally) by [Hermes Agent](https://hermes-agent.nousresearch.com)
+running on the [Avalon](https://github.com/freriadoc/Avalon) engine. No hand-written
+lines beyond prompts.
+
 ## Legal
 
 Code is yours to licence. Recordings are for **private and domestic use** only — in the
