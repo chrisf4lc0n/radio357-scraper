@@ -123,6 +123,8 @@ whatever hosts the web container, including a reverse-proxy hostname).
 4. Recordings land in `<streams>/<slug>/`; metadata, EPG snapshots and selection
    live in `<app>/`; the feed updates itself after each airing.
 
+![Radio 357 Scraper UI](example_image.png)
+
 ## Data layout
 
 Two host dirs, bind-mounted as `/app` and `/streams`:
