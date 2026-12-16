@@ -37,6 +37,7 @@ input[type=number]{background:var(--in);color:var(--fg);border:1px solid var(--l
 <button onclick="opml()">OPML</button>
 <button id="recBtn" onclick="saveToggle()">Save</button>
 </header>
+<div id="subsbar" style="display:flex;flex-wrap:wrap;gap:8px;margin:0 16px 10px"></div>
 <div class="days" id="days"></div>
 <div class="msg" id="msg"></div>
 <main id="rows"></main>
@@ -79,7 +80,33 @@ async function load(){
   });
   render();
 }
-function render(){
+function renderSubs() {
+  const box = document.getElementById('subsbar');
+  if (!box || !DATA) return;
+  const names = {}, times = {};
+  for (const d of DATA.days) for (const s of d.slots) { names[s.slug] = s.title; times[s.slug] = d.date + ' ' + (s.time || s.start || ''); }
+  const selMap = DATA.sel || {};
+  const keys = Object.keys(selMap).filter(k => selMap[k] && selMap[k].enabled);
+  box.innerHTML = keys.length ? '<span style="font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);align-self:center;margin-right:4px">Subscribed:</span>' +
+    keys.map(k => `<span style="display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:.85rem">
+      <span style="font-weight:600">${names[k] || k}</span>
+      <span style="font-size:.7rem;color:var(--mut)">${times[k] || ''}</span>
+      <input type="number" min="1" placeholder="∞" title="Keep last N" style="width:52px;font-size:.7rem;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:2px 4px" value="${(DATA.sel[k]&&DATA.sel[k].max_episodes)||''}" onchange="setRet('${k}',this.value)">
+      <button style="font-size:.7rem;color:var(--acc);background:none;border:none;cursor:pointer" onclick="cp('${location.origin}/streams/${k}/feed.xml')">feed</button>
+      <button style="font-size:.8rem;color:var(--mut);background:none;border:none;cursor:pointer" title="Remove" onclick="unsub('${k}')">×</button></span>`).join('')
+    : '<span style="font-size:.8rem;color:var(--mut)">No subscriptions yet — tick shows below.</span>';
+}
+async function setRet(k,v){
+  const shows={}; shows[k]={enabled:true}; if(v)shows[k].max_episodes=+v;
+  await fetch('/api/selection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shows})});
+  DATA=await(await fetch('/api/shows')).json(); render(); flash('Saved '+k);
+}
+async function unsub(k){
+  await fetch('/api/selection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shows:{[k]:{enabled:false}}})});
+  DATA=await(await fetch('/api/shows')).json(); render(); flash('Removed '+k);
+}
+function render() {
+  renderSubs();
   const day=DATA.days[CUR]; const m=document.getElementById('rows'); m.innerHTML='';
   if(!day){m.textContent='No day selected';return}
   for(const s of day.slots){
@@ -108,6 +135,7 @@ async function episodes(slug,m){
 }
 async function saveToggle(){
   await save();
+  DATA=await(await fetch('/api/shows')).json(); renderSubs();
   const st=await(await fetch('/api/record')).json();
   const cmd=st.stopping?'start':'stop';
   const r=await(await fetch('/api/record',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd})})).json();
