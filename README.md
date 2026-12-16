@@ -62,7 +62,7 @@ services:
       R357_FEED_BASE: http://YOUR-HOST:8096
     restart: always
   radio357-web:
-    image: ghcr.io/chrisf4lc0n/radio357-scraper:v0.1
+    image: ghcr.io/chrisf4lc0n/radio357-scraper:latest
     command: uvicorn api:app --host 0.0.0.0 --port 8096
     volumes:
       - /path/to/data:/data
@@ -73,15 +73,14 @@ services:
     restart: always
 ```
 
-Or build locally / paste the no-build compose into a Portainer stack:
+Or build from this repo locally (code is baked into the image, so no `./app` bind):
 
 ```yaml
 services:
   radio357-scheduler:
-    image: python:3.12-slim
-    command: sh -c "apt-get update && apt-get install -y ffmpeg && pip install fastapi uvicorn requests && python /app/recorder.py"
+    build: .
+    command: python3 /app/recorder.py
     volumes:
-      - ./app:/app
       - /path/to/data:/data
     environment:
       R357_DATA: /data
@@ -89,10 +88,10 @@ services:
       R357_FEED_BASE: http://YOUR-HOST:8096
     restart: always
   radio357-web:
-    image: python:3.12-slim
-    command: sh -c "apt-get update && apt-get install -y ffmpeg && pip install fastapi uvicorn requests && uvicorn api:app --host 0.0.0.0 --port 8096"
+    build: .
+    command: uvicorn api:app --host 0.0.0.0 --port 8096
+    working_dir: /app
     volumes:
-      - ./app:/app
       - /path/to/data:/data
     ports:
       - "8096:8096"
