@@ -115,6 +115,21 @@ container, including a reverse-proxy hostname).
    selection live under `<data>/data/`; the feed updates itself after each airing.
    Existing installs migrate automatically on first start of the new image.
 
+## Data layout
+
+```
+<data>/
+├── streams/<slug>/<date>.mp3     # recordings, one per airing
+├── streams/<slug>/feed.xml       # per-show RSS (URL /streams/<slug>/feed.xml)
+└── data/
+    ├── <slug>/items.json         # episode metadata: title, desc, duration, cover
+    ├── epg/epg-<date>.json       # daily ramowka snapshots
+    └── selection.json            # ticked shows + retention
+```
+
+Old flat installs (`<slug>/audio/`, top-level `epg/`, `selection.json`) migrate
+automatically on first start of the v0.2 image.
+
 ## Versioning rules
 
 Semantic-ish, tag-driven; every tag builds the GHCR image.
@@ -126,17 +141,6 @@ Semantic-ish, tag-driven; every tag builds the GHCR image.
   dropped, data layout migration required.
 - **`v1.0`** — stability contract: feed schema, env vars and data layout frozen, and
   the stack has run unattended for 30 days with at least one full recording cycle.
-
-Milestones:
-
-| Tag | Milestone |
-|-----|-----------|
-| v0.1 | current: EPG scheduler, recorder, per-show RSS, UI, retention/delete, OPML, themes |
-| v0.2 | first unattended Friday recording lands in `<data>` and appears in a podcast app |
-| v0.3 | record-failure retry + health endpoint + notify-on-fail |
-| v0.4 | station-agnostic: stream/EPG URLs via env, second station works |
-| v0.5 | auth or reverse-proxy hardening for the UI; OPML import |
-| v1.0 | 30 days unattended, schema frozen |
 
 Bump rule: commit the version-line change in the same commit as the tag; never tag
 without the README version line matching.
