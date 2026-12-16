@@ -151,7 +151,8 @@ def daemon():
                if idx + 1 < len(day["slots"]) else dt + timedelta(minutes=60))
         tail = sel["shows"].get(s["slug"], {}).get("tail_min", sel["global"].get("tail_min", 2))
         secs = int((end - dt).total_seconds()) + tail * 60
-        meta = {"title": s["title"], "description": s.get("author", ""), "cover": s.get("cover", ""),
+        cover, desc = shows.show_meta(s["slug"])
+        meta = {"title": s["title"], "description": desc, "cover": cover,
                 "author": s.get("author", "Radio 357")}
         log(f"window {s['slug']} {dt} +{secs}s")
         time.sleep(max(0, (dt - now).total_seconds()))

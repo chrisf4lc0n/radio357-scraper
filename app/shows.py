@@ -30,6 +30,25 @@ def listing(slug):
     return eps
 
 
+def show_meta(slug):
+    """(cover_url, description) from the show's own page."""
+    try:
+        html = http_get(f"https://radio357.pl/podcasty/audycje/{slug}/")
+    except Exception:
+        return "", ""
+    cover = ""
+    for m in re.finditer(r'<img[^>]+src="(https://media\.radio357\.pl/[^"]+)"', html):
+        u = m.group(1)
+        if "social_" not in u and "placement/" not in u:
+            cover = u
+            break
+    desc = ""
+    m = re.search(r'id="descWrap">(.*?)</div>', html, re.S)
+    if m:
+        desc = re.sub(r'<[^>]+>', '', m.group(1)).strip()
+    return cover, desc
+
+
 def description(slug, eid):
     h = http_get(f"{BASE}{slug}/odcinek/{eid}/")
     m = re.search(r'id="descWrap">(.*?)</div>', h, re.S)
