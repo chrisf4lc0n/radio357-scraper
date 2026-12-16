@@ -1,27 +1,33 @@
 services:
   radio357-scheduler:
-    image: python:3.12-slim
+    image: ghcr.io/chrisf4lc0n/radio357-scraper:latest
     container_name: radio357-scheduler
     restart: always
-    command: sh -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg && exec python3 /app/recorder.py"
+    command: python3 /app/recorder.py
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
     environment:
-      - R357_DATA=/data
-      - R357_FEED_BASE=http://192.168.0.16:8096
+      - R357_APP=/app
+      - R357_STREAMS=/streams
+      - R357_FEED_BASE=http://YOUR-HOST:8096
     volumes:
-      - /mnt/RAIDZ2/Docker/radio357_scraper:/data
-      - /mnt/RAIDZ2/Docker/radio357_scraper/app:/app:ro
+      - ./app:/app
+      - ./streams:/streams
 
   radio357-web:
-    image: python:3.12-slim
+    image: ghcr.io/chrisf4lc0n/radio357-scraper:latest
     container_name: radio357-web
     restart: always
-    command: sh -c "pip install -q fastapi uvicorn && exec uvicorn api:app --host 0.0.0.0 --port 8096"
+    command: uvicorn api:app --host 0.0.0.0 --port 8096
     working_dir: /app
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
     environment:
-      - R357_DATA=/data
-      - R357_FEED_BASE=http://192.168.0.16:8096
+      - R357_APP=/app
+      - R357_STREAMS=/streams
+      - R357_FEED_BASE=http://YOUR-HOST:8096
     ports:
       - "8096:8096"
     volumes:
-      - /mnt/RAIDZ2/Docker/radio357_scraper:/data
-      - /mnt/RAIDZ2/Docker/radio357_scraper/app:/app:ro
+      - ./app:/app
+      - ./streams:/streams

@@ -53,23 +53,28 @@ Easiest: pull the prebuilt image and point the compose at it —
 ```yaml
 services:
   radio357-scheduler:
-    image: ghcr.io/chrisf4lc0n/radio357-scraper:v0.1
-    volumes:
-      - /path/to/data:/data
+    image: ghcr.io/chrisf4lc0n/radio357-scraper:latest
     environment:
-      R357_DATA: /data
+      R357_APP: /app
+      R357_STREAMS: /streams
       R357_STREAM: https://stream.radio357.pl/
       R357_FEED_BASE: http://YOUR-HOST:8096
+    volumes:
+      - /path/to/app:/app
+      - /path/to/streams:/streams
     restart: always
   radio357-web:
     image: ghcr.io/chrisf4lc0n/radio357-scraper:latest
     command: uvicorn api:app --host 0.0.0.0 --port 8096
+    working_dir: /app
     volumes:
-      - /path/to/data:/data
+      - /path/to/app:/app
+      - /path/to/streams:/streams
     ports:
       - "8096:8096"
     environment:
-      R357_DATA: /data
+      R357_APP: /app
+      R357_STREAMS: /streams
     restart: always
 ```
 
@@ -81,9 +86,11 @@ services:
     build: .
     command: python3 /app/recorder.py
     volumes:
-      - /path/to/data:/data
+      - ./app:/app
+      - /path/to/streams:/streams
     environment:
-      R357_DATA: /data
+      R357_APP: /app
+      R357_STREAMS: /streams
       R357_STREAM: https://stream.radio357.pl/
       R357_FEED_BASE: http://YOUR-HOST:8096
     restart: always
@@ -92,17 +99,20 @@ services:
     command: uvicorn api:app --host 0.0.0.0 --port 8096
     working_dir: /app
     volumes:
-      - /path/to/data:/data
+      - ./app:/app
+      - /path/to/streams:/streams
     ports:
       - "8096:8096"
     environment:
-      R357_DATA: /data
+      R357_APP: /app
+      R357_STREAMS: /streams
     restart: always
 ```
 
-Env vars: `R357_DATA` (recordings + feeds root), `R357_STREAM` (live stream URL),
-`R357_FEED_BASE` (base URL used inside feed enclosures — set to whatever hosts the web
-container, including a reverse-proxy hostname).
+Env vars: `R357_APP` (code + config dir: py files, `items.json`, `epg/`,
+`selection.json`), `R357_STREAMS` (recordings + `feed.xml`), `R357_STREAM` (live
+stream URL), `R357_FEED_BASE` (base URL used inside feed enclosures — set to
+whatever hosts the web container, including a reverse-proxy hostname).
 
 ## Use it
 
@@ -110,24 +120,24 @@ container, including a reverse-proxy hostname).
 2. Press **Save** — it persists the selection and starts the scheduler.
 3. Copy the feed URL per show (or press **OPML** for all ticked shows) and subscribe in
    your podcast app / Audiobookshelf.
-4. Recordings land in `<data>/streams/<slug>/`; metadata, EPG snapshots and
-   selection live under `<data>/data/`; the feed updates itself after each airing.
-   Existing installs migrate automatically on first start of the new image.
+4. Recordings land in `<streams>/<slug>/`; metadata, EPG snapshots and selection
+   live in `<app>/`; the feed updates itself after each airing.
 
 ## Data layout
 
-```
-<data>/
-├── streams/<slug>/<date>.mp3     # recordings, one per airing
-├── streams/<slug>/feed.xml       # per-show RSS (URL /streams/<slug>/feed.xml)
-└── data/
-    ├── <slug>/items.json         # episode metadata: title, desc, duration, cover
-    ├── epg/epg-<date>.json       # daily ramowka snapshots
-    └── selection.json            # ticked shows + retention
-```
+Two host dirs, bind-mounted as `/app` and `/streams`:
 
-Old flat installs (`<slug>/audio/`, top-level `epg/`, `selection.json`) migrate
-automatically on first start of the v0.2 image.
+```
+<app>/                      # code + config
+├── *.py, web.html          # application code (bind overrides image copy)
+├── <slug>/items.json       # episode metadata: title, desc, duration, cover
+├── epg/epg-<date>.json     # daily ramowka snapshots
+└── selection.json          # ticked shows + retention
+
+<streams>/                  # recordings only
+├── <slug>/<date>.mp3
+└── <slug>/feed.xml         # per-show RSS (URL /streams/<slug>/feed.xml)
+```
 
 ## Versioning rules
 

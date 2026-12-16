@@ -12,45 +12,11 @@ import feeds
 import shows
 
 TZ = ZoneInfo("Europe/Warsaw")
-DATA = os.environ.get("R357_DATA", "/data")
+APP = os.environ.get("R357_APP", "/app")
+STREAMS = os.environ.get("R357_STREAMS", "/streams")
 STREAM = os.environ.get("R357_STREAM", "https://stream.radio357.pl/")
-SELECTION = os.path.join(DATA, "data", "selection.json")
-STOPFLAG = os.path.join(DATA, "STOP")
-
-
-def migrate():
-    """One-shot: old flat layout -> streams/ + data/."""
-    import shutil, glob
-    os.makedirs(os.path.join(DATA, "data"), exist_ok=True)
-    for d in sorted(glob.glob(os.path.join(DATA, "*"))):
-        if not os.path.isdir(d):
-            continue
-        slug = os.path.basename(d)
-        if slug in ("streams", "data"):
-            continue
-        ad = os.path.join(d, "audio")
-        if os.path.isdir(ad):
-            nd = os.path.join(DATA, "streams", slug)
-            os.makedirs(nd, exist_ok=True)
-            for f in os.listdir(ad):
-                shutil.move(os.path.join(ad, f), os.path.join(nd, f))
-            os.rmdir(ad)
-        ij = os.path.join(d, "items.json")
-        if os.path.exists(ij):
-            nd = os.path.join(DATA, "data", slug)
-            os.makedirs(nd, exist_ok=True)
-            shutil.move(ij, os.path.join(nd, "items.json"))
-        fz = os.path.join(d, "feed.xml")
-        if os.path.exists(fz):
-            nd = os.path.join(DATA, "streams", slug)
-            os.makedirs(nd, exist_ok=True)
-            shutil.move(fz, os.path.join(nd, "feed.xml"))
-        if not os.listdir(d):
-            os.rmdir(d)
-    if os.path.isdir(os.path.join(DATA, "epg")):
-        shutil.move(os.path.join(DATA, "epg"), os.path.join(DATA, "data", "epg"))
-    if os.path.exists(os.path.join(DATA, "selection.json")):
-        shutil.move(os.path.join(DATA, "selection.json"), SELECTION)
+SELECTION = os.path.join(APP, "selection.json")
+STOPFLAG = os.path.join(APP, "STOP")
 
 
 def log(m):
@@ -65,13 +31,13 @@ def load_selection():
 
 
 def show_dir(slug):
-    d = os.path.join(DATA, "streams", slug)
+    d = os.path.join(STREAMS, slug)
     os.makedirs(d, exist_ok=True)
     return d
 
 
 def items_path(slug):
-    return os.path.join(DATA, "data", slug, "items.json")
+    return os.path.join(APP, slug, "items.json")
 
 
 def load_items(slug):
@@ -201,5 +167,4 @@ def daemon():
 
 
 if __name__ == "__main__":
-    migrate()
     daemon()

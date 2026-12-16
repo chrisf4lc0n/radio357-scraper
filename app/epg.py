@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Warsaw")
 RAMOWKA = os.environ.get("R357_RAMOWKA", "https://radio357.pl/ramowka/")
-DATA = os.environ.get("R357_DATA", "/data")
+APP = os.environ.get("R357_APP", "/app")
 
 
 def http_get(url, timeout=30):
@@ -72,7 +72,7 @@ def parse(h):
 
 def refresh():
     snap = parse(http_get(RAMOWKA))
-    path = os.path.join(DATA, "data", "epg", f"epg-{datetime.now(TZ).date().isoformat()}.json")
+    path = os.path.join(APP, "epg", f"epg-{datetime.now(TZ).date().isoformat()}.json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         json.dump({"fetched": datetime.now(TZ).isoformat(timespec="seconds"), "days": snap}, f, ensure_ascii=False)
@@ -80,7 +80,7 @@ def refresh():
 
 
 def latest():
-    d = os.path.join(DATA, "data", "epg")
+    d = os.path.join(APP, "epg")
     if not os.path.isdir(d):
         return None
     files = sorted(os.listdir(d))

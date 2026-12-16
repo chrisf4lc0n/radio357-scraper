@@ -42,7 +42,7 @@ def build(slug, meta, items):
             out.append(f"<itunes:image href=\"{esc(meta['cover'])}\"/>")
         out.append("</item>")
     out += ["</channel>", "</rss>"]
-    path = os.path.join(os.environ.get("R357_DATA", "/data"), "streams", slug, "feed.xml")
+    path = os.path.join(os.environ.get("R357_STREAMS", "/streams"), slug, "feed.xml")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(out))

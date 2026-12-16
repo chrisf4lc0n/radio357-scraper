@@ -10,7 +10,8 @@ import epg
 import feeds
 import recorder
 
-DATA = os.environ.get("R357_DATA", "/data")
+DATA = os.environ.get("R357_APP", "/app")
+STREAMS = os.environ.get("R357_STREAMS", "/streams")
 app = FastAPI(title="Radio 357 scraper")
 
 
@@ -66,7 +67,7 @@ def api_episodes(slug: str):
 
 @app.delete("/api/episode")
 def api_delete_episode(slug: str, file: str):
-    d = os.path.join(DATA, "streams", slug)
+    d = os.path.join(STREAMS, slug)
     p = os.path.join(d, os.path.basename(file))
     if os.path.exists(p):
         os.remove(p)
@@ -87,7 +88,7 @@ def api_delete_episode(slug: str, file: str):
 @app.delete("/api/show")
 def api_delete_show(slug: str):
     import shutil
-    for d in (os.path.join(DATA, "streams", slug), os.path.join(DATA, "data", slug)):
+    for d in (os.path.join(STREAMS, slug), os.path.join(DATA, slug)):
         if os.path.isdir(d):
             shutil.rmtree(d)
     sel = recorder.load_selection()
@@ -118,4 +119,4 @@ def index():
     return FileResponse(os.path.join(os.path.dirname(__file__), "web.html"))
 
 
-app.mount("/", StaticFiles(directory=DATA, html=True), name="data")
+app.mount("/streams", StaticFiles(directory=STREAMS), name="streams")
