@@ -113,6 +113,32 @@ container, including a reverse-proxy hostname).
    your podcast app / Audiobookshelf.
 4. Recordings land in `<data>/<slug>/audio/`; the feed updates itself after each airing.
 
+## Versioning rules
+
+Semantic-ish, tag-driven; every tag builds the GHCR image.
+
+- **Patch `v0.1.x`** — fixes that change no behaviour, no env var, no feed format.
+- **Minor `v0.N`** — new feature, UI change, new env var, or *additive* feed change
+  (new field). Bump when the change is user-visible or operational.
+- **Major `vN.0`** — breaking change: feed field removed/renamed, env var renamed or
+  dropped, data layout migration required.
+- **`v1.0`** — stability contract: feed schema, env vars and data layout frozen, and
+  the stack has run unattended for 30 days with at least one full recording cycle.
+
+Milestones:
+
+| Tag | Milestone |
+|-----|-----------|
+| v0.1 | current: EPG scheduler, recorder, per-show RSS, UI, retention/delete, OPML, themes |
+| v0.2 | first unattended Friday recording lands in `<data>` and appears in a podcast app |
+| v0.3 | record-failure retry + health endpoint + notify-on-fail |
+| v0.4 | station-agnostic: stream/EPG URLs via env, second station works |
+| v0.5 | auth or reverse-proxy hardening for the UI; OPML import |
+| v1.0 | 30 days unattended, schema frozen |
+
+Bump rule: commit the version-line change in the same commit as the tag; never tag
+without the README version line matching.
+
 ## Legal
 
 Code is yours to licence. Recordings are for **private and domestic use** only — in the
