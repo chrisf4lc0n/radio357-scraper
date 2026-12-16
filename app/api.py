@@ -66,7 +66,7 @@ def api_episodes(slug: str):
 
 @app.delete("/api/episode")
 def api_delete_episode(slug: str, file: str):
-    d = os.path.join(DATA, slug, "audio")
+    d = os.path.join(DATA, "streams", slug)
     p = os.path.join(d, os.path.basename(file))
     if os.path.exists(p):
         os.remove(p)
@@ -87,9 +87,9 @@ def api_delete_episode(slug: str, file: str):
 @app.delete("/api/show")
 def api_delete_show(slug: str):
     import shutil
-    d = os.path.join(DATA, slug)
-    if os.path.isdir(d):
-        shutil.rmtree(d)
+    for d in (os.path.join(DATA, "streams", slug), os.path.join(DATA, "data", slug)):
+        if os.path.isdir(d):
+            shutil.rmtree(d)
     sel = recorder.load_selection()
     sel["shows"].setdefault(slug, {})["enabled"] = False
     with open(recorder.SELECTION, "w") as f:

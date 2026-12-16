@@ -14,8 +14,43 @@ import shows
 TZ = ZoneInfo("Europe/Warsaw")
 DATA = os.environ.get("R357_DATA", "/data")
 STREAM = os.environ.get("R357_STREAM", "https://stream.radio357.pl/")
-SELECTION = os.path.join(DATA, "selection.json")
+SELECTION = os.path.join(DATA, "data", "selection.json")
 STOPFLAG = os.path.join(DATA, "STOP")
+
+
+def migrate():
+    """One-shot: old flat layout -> streams/ + data/."""
+    import shutil, glob
+    os.makedirs(os.path.join(DATA, "data"), exist_ok=True)
+    for d in sorted(glob.glob(os.path.join(DATA, "*"))):
+        if not os.path.isdir(d):
+            continue
+        slug = os.path.basename(d)
+        if slug in ("streams", "data"):
+            continue
+        ad = os.path.join(d, "audio")
+        if os.path.isdir(ad):
+            nd = os.path.join(DATA, "streams", slug)
+            os.makedirs(nd, exist_ok=True)
+            for f in os.listdir(ad):
+                shutil.move(os.path.join(ad, f), os.path.join(nd, f))
+            os.rmdir(ad)
+        ij = os.path.join(d, "items.json")
+        if os.path.exists(ij):
+            nd = os.path.join(DATA, "data", slug)
+            os.makedirs(nd, exist_ok=True)
+            shutil.move(ij, os.path.join(nd, "items.json"))
+        fz = os.path.join(d, "feed.xml")
+        if os.path.exists(fz):
+            nd = os.path.join(DATA, "streams", slug)
+            os.makedirs(nd, exist_ok=True)
+            shutil.move(fz, os.path.join(nd, "feed.xml"))
+        if not os.listdir(d):
+            os.rmdir(d)
+    if os.path.isdir(os.path.join(DATA, "epg")):
+        shutil.move(os.path.join(DATA, "epg"), os.path.join(DATA, "data", "epg"))
+    if os.path.exists(os.path.join(DATA, "selection.json")):
+        shutil.move(os.path.join(DATA, "selection.json"), SELECTION)
 
 
 def log(m):
@@ -30,13 +65,13 @@ def load_selection():
 
 
 def show_dir(slug):
-    d = os.path.join(DATA, slug)
-    os.makedirs(os.path.join(d, "audio"), exist_ok=True)
+    d = os.path.join(DATA, "streams", slug)
+    os.makedirs(d, exist_ok=True)
     return d
 
 
 def items_path(slug):
-    return os.path.join(show_dir(slug), "items.json")
+    return os.path.join(DATA, "data", slug, "items.json")
 
 
 def load_items(slug):
@@ -85,7 +120,7 @@ def postproc(slug, meta, dt, end):
             log(f"{slug}: no site episode for {date_str}, generic item")
             title, desc, page, minutes, guid = meta["title"], "", f"https://radio357.pl/podcasty/audycje/{slug}/", 60, f"radio357-{slug}-{iso}"
         fname = f"{iso}.mp3"
-        path = os.path.join(show_dir(slug), "audio", fname)
+        path = os.path.join(show_dir(slug), fname)
         items.append({"date": date_str, "title": f"{iso} — {title}", "description": desc,
                       "page": page, "file": fname, "size": os.path.getsize(path),
                       "duration": probe(path) or minutes * 60, "guid": guid,
@@ -95,7 +130,7 @@ def postproc(slug, meta, dt, end):
     cap = sel["shows"].get(slug, {}).get("max_episodes", sel["global"].get("max_episodes"))
     if cap:
         for old in items[cap:]:
-            p = os.path.join(show_dir(slug), "audio", old["file"])
+            p = os.path.join(show_dir(slug), old["file"])
             if os.path.exists(p):
                 os.remove(p)
             log(f"{slug}: retention pruned {old['file']}")
@@ -154,7 +189,7 @@ def daemon():
                 "author": s.get("author", "Radio 357")}
         log(f"window {s['slug']} {dt} +{secs}s")
         time.sleep(max(0, (dt - now).total_seconds()))
-        path = os.path.join(show_dir(s["slug"]), "audio", dt.strftime("%Y-%m-%d") + ".mp3")
+        path = os.path.join(show_dir(s["slug"]), dt.strftime("%Y-%m-%d") + ".mp3")
         for attempt in range(3):
             if record(path, secs):
                 break
@@ -166,4 +201,5 @@ def daemon():
 
 
 if __name__ == "__main__":
+    migrate()
     daemon()

@@ -1,6 +1,6 @@
 # Radio 357 Scraper
 
-**Version 0.1** — prebuilt image on every tag: `ghcr.io/chrisf4lc0n/radio357-scraper:v0.1`
+**Version 0.2** — prebuilt image on every tag: `ghcr.io/chrisf4lc0n/radio357-scraper:v0.2`
 (built by GitHub Actions on `v*` tags; `:latest` tracks the newest tag).
 
 Unofficial recorder for [Radio 357](https://radio357.pl) live streams. It watches the
@@ -111,7 +111,9 @@ container, including a reverse-proxy hostname).
 2. Press **Save** — it persists the selection and starts the scheduler.
 3. Copy the feed URL per show (or press **OPML** for all ticked shows) and subscribe in
    your podcast app / Audiobookshelf.
-4. Recordings land in `<data>/<slug>/audio/`; the feed updates itself after each airing.
+4. Recordings land in `<data>/streams/<slug>/`; metadata, EPG snapshots and
+   selection live under `<data>/data/`; the feed updates itself after each airing.
+   Existing installs migrate automatically on first start of the new image.
 
 ## Versioning rules
 

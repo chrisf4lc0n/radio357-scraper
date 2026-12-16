@@ -83,7 +83,7 @@ function render(){
   const day=DATA.days[CUR]; const m=document.getElementById('rows'); m.innerHTML='';
   if(!day){m.textContent='No day selected';return}
   for(const s of day.slots){
-    const url=`${origin}/${s.slug}/feed.xml`;
+    const url=`${origin}/streams/${s.slug}/feed.xml`;
     const r=document.createElement('div'); r.className='row';
     r.innerHTML=`<img src="${s.cover}"><div class="t"><b><a href="https://radio357.pl/podcasty/audycje/${s.slug}" target="_blank" style="color:inherit">${s.time} ${s.title}</a></b><span>${s.author||''}</span></div>
       <div class="url">${url}</div>
@@ -137,7 +137,7 @@ function opml(){
   const feeds=[...document.querySelectorAll('input[data-slug]:checked')]
     .map(i=>({slug:i.dataset.slug,title:(DATA.days[CUR].slots.find(s=>s.slug===i.dataset.slug)||{}).title||i.dataset.slug}));
   const xml=`<?xml version="1.0" encoding="UTF-8"?>\n<opml version="2.0"><head><title>Radio 357 recordings</title></head><body>`+
-    feeds.map(f=>`<outline type="rss" text="${f.title}" xmlUrl="${origin}/${f.slug}/feed.xml"/>`).join('')+
+    feeds.map(f=>`<outline type="rss" text="${f.title}" xmlUrl="${origin}/streams/${f.slug}/feed.xml"/>`).join('')+
     `</body></opml>`;
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([xml],{type:'text/x-opml'}));
