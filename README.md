@@ -117,7 +117,7 @@ whatever hosts the web container, including a reverse-proxy hostname).
 ## Use it
 
 1. Open the UI, pick a day, tick the shows you want, optionally set a retention number.
-2. Press **Save** — it persists the selection and starts the scheduler.
+2. Press **Record** — it persists the selection and starts the scheduler.
 3. Copy the feed URL per show (or press **OPML** for all ticked shows) and subscribe in
    your podcast app / Audiobookshelf.
 4. Recordings land in `<streams>/<slug>/`; metadata, EPG snapshots and selection
