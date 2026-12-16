@@ -141,8 +141,8 @@ without the README version line matching.
 
 ## Credits
 
-Code solely created with [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-(the uncensored fine-tune, served locally) by [Hermes Agent](https://hermes-agent.nousresearch.com)
+Code solely created with [Qwen4-35B-A3B-Unbound](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound)
+by [Hermes Agent](https://hermes-agent.nousresearch.com)
 running on the [Avalon](https://github.com/freriadoc/Avalon) engine. No hand-written
 lines beyond prompts.
 
