@@ -53,12 +53,28 @@ def record(path, seconds):
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error",
            "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "10",
            "-i", STREAM, "-c", "copy", "-t", str(seconds), tmp]
-    r = subprocess.run(cmd)
-    if r.returncode != 0 or not os.path.exists(tmp) or os.path.getsize(tmp) < 10000:
+    name = os.path.basename(path)
+    log(f"rec start {name} window={seconds}s -> {tmp}")
+    t0 = time.time()
+    p = subprocess.Popen(cmd)
+    last = t0
+    while p.poll() is None:
+        time.sleep(5)
+        if time.time() - last >= 30:
+            last = time.time()
+            try:
+                sz = os.path.getsize(tmp)
+            except OSError:
+                sz = 0
+            log(f"rec {name} {sz/1e6:.1f} MB, {sz/(time.time()-t0)/1024:.0f} KB/s")
+    rc = p.returncode
+    if rc != 0 or not os.path.exists(tmp) or os.path.getsize(tmp) < 10000:
         if os.path.exists(tmp):
             os.remove(tmp)
+        log(f"rec FAIL {name} rc={rc}")
         return False
     os.replace(tmp, path)
+    log(f"rec done {name} rc=0 {os.path.getsize(path)} bytes, renamed from .part.mp3")
     return True
 
 

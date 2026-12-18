@@ -1,6 +1,7 @@
 """Web UI + API for the Radio 357 scraper."""
 import json
 import os
+from datetime import datetime
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -13,6 +14,10 @@ import recorder
 DATA = os.environ.get("R357_APP", "/app")
 STREAMS = os.environ.get("R357_STREAMS", "/streams")
 app = FastAPI(title="Radio 357 scraper")
+
+
+def log(m):
+    print(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} api: {m}", flush=True)
 
 
 @app.get("/api/shows")
@@ -31,17 +36,21 @@ def api_shows():
 @app.post("/api/selection")
 async def api_selection(body: dict):
     sel = recorder.load_selection()
+    changed = []
     for slug, cfg in body.get("shows", {}).items():
         entry = sel["shows"].setdefault(slug, {})
         if isinstance(cfg, dict):
             entry.update(cfg)
         else:
             entry["enabled"] = bool(cfg)
+        changed.append(f"{slug}={entry.get('enabled')}")
     if "global" in body:
         sel["global"].update(body["global"])
+        changed.append(f"global={body['global']}")
     os.makedirs(DATA, exist_ok=True)
     with open(recorder.SELECTION, "w") as f:
         json.dump(sel, f, ensure_ascii=False, indent=1)
+    log("selection: " + ", ".join(changed))
     return {"ok": True}
 
 
@@ -54,9 +63,11 @@ def api_record_status():
 async def api_record(body: dict):
     if body.get("cmd") == "stop":
         open(recorder.STOPFLAG, "w").close()
+        log("record: STOP requested (stopflag set)")
     else:
         if os.path.exists(recorder.STOPFLAG):
             os.remove(recorder.STOPFLAG)
+        log("record: START requested (stopflag cleared)")
     return {"stopping": os.path.exists(recorder.STOPFLAG)}
 
 
@@ -74,6 +85,7 @@ def api_delete_episode(slug: str, file: str):
     items = [it for it in recorder.load_items(slug) if it["file"] != os.path.basename(file)]
     with open(recorder.items_path(slug), "w") as f:
         json.dump(items, f, ensure_ascii=False, indent=1)
+    log(f"episode deleted: {slug}/{os.path.basename(file)}")
     snap = epg.latest() or {"days": []}
     meta = {"title": slug, "description": "", "cover": ""}
     for day in snap["days"]:
@@ -95,6 +107,7 @@ def api_delete_show(slug: str):
     sel["shows"].setdefault(slug, {})["enabled"] = False
     with open(recorder.SELECTION, "w") as f:
         json.dump(sel, f, ensure_ascii=False, indent=1)
+    log(f"show removed: {slug} (dirs + selection cleared)")
     return {"ok": True}
 
 
