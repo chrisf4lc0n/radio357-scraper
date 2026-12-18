@@ -91,16 +91,20 @@ def postproc(slug, meta, dt, end):
                       "page": page, "file": fname, "size": os.path.getsize(path),
                       "duration": probe(path) or minutes * 60, "guid": guid,
                       "pubdate": format_datetime(dt)})
-        items.sort(key=lambda x: x["date"], reverse=True)
+    def _iso(d):
+        return d[6:10] + '-' + d[3:5] + '-' + d[0:2] if '.' in d else d
+    items.sort(key=lambda x: _iso(x["date"]), reverse=True)
     sel = load_selection()
     cap = sel["shows"].get(slug, {}).get("max_episodes", sel["global"].get("max_episodes"))
     if cap:
-        for old in items[cap:]:
+        tests = [i for i in items if i["file"].startswith("test-") or "-test-" in i["guid"]]
+        real = [i for i in items if i not in tests]
+        for old in real[cap:]:
             p = os.path.join(show_dir(slug), old["file"])
             if os.path.exists(p):
                 os.remove(p)
             log(f"{slug}: retention pruned {old['file']}")
-        items = items[:cap]
+        items = tests + real[:cap]
     with open(items_path(slug), "w") as f:
         json.dump(items, f, ensure_ascii=False, indent=1)
     feeds.build(slug, meta, items)
