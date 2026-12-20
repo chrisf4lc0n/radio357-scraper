@@ -133,6 +133,7 @@ def postproc(slug, meta, dt, end):
                 os.remove(p)
             log(f"{slug}: retention pruned {old['file']}")
         items = tests + real[:cap]
+    os.makedirs(os.path.dirname(items_path(slug)), exist_ok=True)
     with open(items_path(slug), "w") as f:
         json.dump(items, f, ensure_ascii=False, indent=1)
     feeds.build(slug, meta, items)
