@@ -1,6 +1,7 @@
 """Scheduler daemon: record selected shows' EPG windows, scrape, build feeds, retain."""
 import json
 import os
+import socket
 import subprocess
 import time
 from datetime import datetime, timedelta
@@ -50,6 +51,17 @@ def load_items(slug):
 
 def record(path, seconds):
     tmp = path + ".part.mp3"
+    host = STREAM.split("//", 1)[1].split("/")[0].split(":")[0]
+    for i in range(5):
+        try:
+            socket.getaddrinfo(host, 443)
+            break
+        except OSError:
+            log(f"rec pre-DNS {host} attempt {i+1} failed, retrying")
+            time.sleep(2 * (i + 1))
+    else:
+        log(f"rec FAIL {os.path.basename(path)} pre-DNS {host} unresolvable")
+        return False
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error",
            "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "10",
            "-i", STREAM, "-c", "copy", "-t", str(seconds), tmp]
@@ -148,8 +160,10 @@ def daemon():
             time.sleep(10)
             continue
         sel = load_selection()
-        if not epg.latest():
-            log("no EPG snapshot, fetching")
+        snap = epg.latest()
+        stale = not snap or max(d["date"] for d in snap["days"]) < datetime.now(TZ).date().isoformat()
+        if stale:
+            log("EPG snapshot missing or expired, fetching")
             try:
                 epg.refresh()
             except Exception as e:
@@ -159,8 +173,8 @@ def daemon():
         now = datetime.now(TZ)
         wins = [(dt, s) for dt, s in windows(sel) if dt > now]
         if not wins:
-            log("no upcoming windows; sleeping 6h")
-            time.sleep(6 * 3600)
+            log("no upcoming windows; sleeping 5m")
+            time.sleep(300)
             continue
         wins.sort(key=lambda x: x[0])
         dt, s = wins[0]

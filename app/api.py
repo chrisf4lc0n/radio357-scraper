@@ -94,6 +94,24 @@ def api_delete_episode(slug: str, file: str):
                 meta = {"title": s["title"], "description": s.get("author", ""),
                         "cover": s.get("cover", ""), "author": s.get("author", "Radio 357")}
     feeds.build(slug, meta, items)
+    if not items:
+        d = os.path.join(STREAMS, slug)
+        if os.path.isdir(d) and set(os.listdir(d)) <= {"feed.xml"}:
+            import shutil
+            shutil.rmtree(d)
+            log(f"episode deleted: {slug} folder removed (empty)")
+    return {"ok": True}
+
+
+@app.delete("/api/episodes")
+def api_delete_all_episodes(slug: str):
+    import shutil
+    removed = []
+    for d in (os.path.join(STREAMS, slug), os.path.join(DATA, slug)):
+        if os.path.isdir(d):
+            shutil.rmtree(d)
+            removed.append(d)
+    log(f"all episodes deleted: {slug} (folders removed: {removed})")
     return {"ok": True}
 
 

@@ -35,7 +35,6 @@ input[type=number]{background:var(--in);color:var(--fg);border:1px solid var(--l
 <h1>Radio 357 Scraper</h1><div class="msg" id="msg" style="flex:1;text-align:center;border:none;padding:6px 0"></div>
 <button id="themeBtn" onclick="toggleTheme()" title="Toggle theme">☾</button>
 <button onclick="opml()">OPML</button>
-<button id="recBtn" onclick="toggleRec()"><span style="color:var(--acc)">⏺</span> Record</button>
 </header>
 <div id="subsbar" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 16px 14px"></div>
 <div class="days" id="days"></div>
@@ -137,17 +136,38 @@ async function episodes(slug,m){
   for(const it of items){
     const e=document.createElement('div'); e.className='ep';
     e.innerHTML=`<span>${it.date} ${it.title.replace(/^[0-9-]+ — /,'')}</span>
-      <button onclick="delEp('${slug}','${it.file}')">×</button>`;
+      <button style="margin-left:auto" onclick="delEp('${slug}','${it.file}')">×</button>`;
     m.appendChild(e);
   }
+  if(items.length){
+    const b=document.createElement('div'); b.className='ep'; b.style.justifyContent='flex-end';
+    b.innerHTML=`<button onclick="delAll('${slug}')">Delete All</button>`;
+    m.appendChild(b);
+  }
 }
-async function autoSave(){ await save(); flash('Saved'); }
-async function toggleRec(){
-  const st=await(await fetch('/api/record')).json();
-  const cmd=st.stopping?'start':'stop';
-  const r=await(await fetch('/api/record',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd})})).json();
-  document.getElementById('recBtn').innerHTML=cmd==='start'?'⏹ Stop':'<span style="color:var(--acc)">⏺</span> Record';
-  flash(cmd==='start'?'Recording started':'Recording stopped');
+async function delEp(slug,file){
+  if(!confirm('Delete '+file+'?'))return;
+  await fetch(`/api/episode?slug=${slug}&file=${encodeURIComponent(file)}`,{method:'DELETE'});
+  flash('Deleted '+file);load();
+}
+async function delAll(slug){
+  const items=await(await fetch('/api/episodes?slug='+slug)).json();
+  if(!confirm('Delete ALL '+items.length+' episodes of '+slug+' and its folder?'))return;
+  await fetch('/api/episodes?slug='+slug,{method:'DELETE'});
+  flash('Deleted all '+items.length+' + folder');load();
+}
+async function autoSave(){
+  const sel=Object.assign({},DATA.sel||{});
+  document.querySelectorAll('input[data-slug]').forEach(i=>{
+    sel[i.dataset.slug]=Object.assign({},sel[i.dataset.slug],{enabled:i.checked});
+    const ret=document.querySelector(`input[type=number][data-ret="${i.dataset.slug}"]`);
+    if(ret){ if(ret.value) sel[i.dataset.slug].max_episodes=+ret.value; else delete sel[i.dataset.slug].max_episodes; }
+  });
+  DATA.sel=sel;
+  await save();
+  renderSubs();
+  await fetch('/api/record',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  flash('Saved');
 }
 function cp(u){navigator.clipboard.writeText(u);flash('Copied')}
 function flash(t){const m=document.getElementById('msg');m.textContent=t;setTimeout(()=>m.textContent='',1500)}
@@ -164,10 +184,6 @@ async function save(){
 async function del(slug){
   if(!confirm('Delete show folder and all recordings?'))return;
   await fetch('/api/show?slug='+slug,{method:'DELETE'});flash('Deleted '+slug);load();
-}
-async function delEp(slug,file){
-  await fetch(`/api/episode?slug=${slug}&file=${encodeURIComponent(file)}`,{method:'DELETE'});
-  flash('Deleted '+file);load();
 }
 function opml(){
   const feeds=[...document.querySelectorAll('input[data-slug]:checked')]
