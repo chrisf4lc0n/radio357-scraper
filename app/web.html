@@ -109,8 +109,14 @@ async function setRet(k,v){
   DATA=await(await fetch('/api/shows')).json(); render(); flash('Saved '+k);
 }
 async function unsub(k){
-  await fetch('/api/selection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shows:{[k]:{enabled:false}}})});
-  DATA=await(await fetch('/api/shows')).json(); render(); flash('Removed '+k);
+  if(confirm('Also delete saved episodes of '+k+'?')){
+    await fetch('/api/show?slug='+k,{method:'DELETE'});
+    flash('Removed '+k+' + episodes');
+  } else {
+    await fetch('/api/selection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shows:{[k]:{enabled:false}}})});
+    flash('Unsubscribed '+k+' (saved episodes kept)');
+  }
+  DATA=await(await fetch('/api/shows')).json(); render();
 }
 function render() {
   renderSubs();
