@@ -106,6 +106,7 @@ def api_delete_episode(slug: str, file: str):
 @app.delete("/api/episodes")
 def api_delete_all_episodes(slug: str):
     import shutil
+    open(os.path.join(DATA, f"cancel-{slug}"), "w").close()
     removed = []
     for d in (os.path.join(STREAMS, slug), os.path.join(DATA, slug)):
         if os.path.isdir(d):
@@ -118,6 +119,7 @@ def api_delete_all_episodes(slug: str):
 @app.delete("/api/show")
 def api_delete_show(slug: str):
     import shutil
+    open(os.path.join(DATA, f"cancel-{slug}"), "w").close()
     for d in (os.path.join(STREAMS, slug), os.path.join(DATA, slug)):
         if os.path.isdir(d):
             shutil.rmtree(d)

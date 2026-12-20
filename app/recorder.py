@@ -51,6 +51,7 @@ def load_items(slug):
 
 def record(path, seconds):
     tmp = path + ".part.mp3"
+    slug = os.path.basename(os.path.dirname(path))
     host = STREAM.split("//", 1)[1].split("/")[0].split(":")[0]
     for i in range(5):
         try:
@@ -72,6 +73,10 @@ def record(path, seconds):
     last = t0
     while p.poll() is None:
         time.sleep(5)
+        if os.path.exists(os.path.join(APP, f"cancel-{slug}")):
+            log(f"rec cancelled {name} by UI delete")
+            p.terminate()
+            return False
         if time.time() - last >= 30:
             last = time.time()
             try:
@@ -192,12 +197,21 @@ def daemon():
         log(f"window {s['slug']} {dt} +{secs}s")
         time.sleep(max(0, (dt - now).total_seconds()))
         path = os.path.join(show_dir(s["slug"]), dt.strftime("%Y-%m-%d") + ".mp3")
+        cancelled = False
         for attempt in range(3):
             if record(path, secs):
+                break
+            cf = os.path.join(APP, f"cancel-{s['slug']}")
+            if os.path.exists(cf):
+                os.remove(cf)
+                log(f"{s['slug']}: cancelled by UI delete, skipping retries")
+                cancelled = True
                 break
             log(f"{s['slug']}: record attempt {attempt+1} failed")
             time.sleep(60)
         else:
+            continue
+        if cancelled:
             continue
         postproc(s["slug"], meta, dt, end)
 
