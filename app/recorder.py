@@ -161,6 +161,11 @@ def windows(sel):
 
 
 def daemon():
+    try:
+        epg.refresh()
+        log("startup EPG refresh done")
+    except Exception as e:
+        log(f"startup EPG refresh failed: {e}")
     while True:
         if os.path.exists(STOPFLAG):
             time.sleep(10)
