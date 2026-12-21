@@ -3,6 +3,7 @@ import json
 import os
 import re
 import html
+import time
 import urllib.request
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -13,7 +14,10 @@ APP = os.environ.get("R357_APP", "/app")
 
 
 def http_get(url, timeout=30):
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (radio357-scraper)"})
+    sep = "&" if "?" in url else "?"
+    req = urllib.request.Request(url + sep + "_=" + str(int(time.time())),
+                                 headers={"User-Agent": "Mozilla/5.0 (radio357-scraper)",
+                                          "Cache-Control": "no-cache"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read().decode("utf-8", "replace")
 
@@ -65,7 +69,7 @@ def parse(h):
                 "cover": html.unescape(cover.group(1)) if cover else "",
                 "author": html.unescape(author.group(1)).strip() if author else "",
             })
-        if date and slots:
+        if date and slots and not any(o["date"] == date.isoformat() for o in out):
             out.append({"date": date.isoformat(), "day": abbr, "slots": slots})
     return out
 
