@@ -107,22 +107,26 @@ def probe(path):
 def postproc(slug, meta, dt, end):
     """Scrape that day's episode, append item, apply retention, rebuild feed."""
     date_str = dt.strftime("%d.%m.%Y")
+    hhmm = dt.strftime("%H%M")
     items = load_items(slug)
-    if not any(it["date"] == date_str for it in items):
+    if not any(it["date"] == date_str and it.get("time") == hhmm for it in items):
         iso = dt.strftime("%Y-%m-%d")
         match = next((e for e in shows.listing(slug) if e["date"] == date_str), None)
         if match:
             title, desc = match["title"] or meta["title"], shows.description(slug, match["id"])
             page, minutes = f"https://radio357.pl/podcasty/audycje/{slug}/odcinek/{match['id']}/", match["minutes"]
             guid = f"radio357-{slug}-{match['id']}"
+            generic = False
         else:
             log(f"{slug}: no site episode for {date_str}, generic item")
             title, desc, page, minutes, guid = meta["title"], "", f"https://radio357.pl/podcasty/audycje/{slug}/", 60, f"radio357-{slug}-{iso}"
-        fname = f"{iso}.mp3"
+            generic = True
+        fname = f"{iso}-{hhmm}.mp3"
         path = os.path.join(show_dir(slug), fname)
-        items.append({"date": date_str, "title": f"{iso} — {title}", "description": desc,
+        items.append({"date": date_str, "time": hhmm, "title": f"{iso} — {title}", "description": desc,
                       "page": page, "file": fname, "size": os.path.getsize(path),
                       "duration": probe(path) or minutes * 60, "guid": guid,
+                      "generic": generic,
                       "pubdate": format_datetime(dt)})
     def _iso(d):
         return d[6:10] + '-' + d[3:5] + '-' + d[0:2] if '.' in d else d
@@ -155,9 +159,31 @@ def windows(sel):
         for s in day["slots"]:
             if not sel["shows"].get(s["slug"], {}).get("enabled"):
                 continue
-            dt = datetime.fromisoformat(f"{day['date']}T{s['time']}:00").replace(tzinfo=TZ)
+            dt = datetime.fromisoformat(f"{s.get('air', day['date'])}T{s['time']}:00").replace(tzinfo=TZ)
             out.append((dt, s))
     return out
+
+
+def upgrade_generic(slug):
+    """Re-scrape metadata for items recorded before the site listed the episode."""
+    items = load_items(slug)
+    ch = [it for it in items if it.get("generic")]
+    if not ch:
+        return
+    snap = epg.latest() or {"days": []}
+    for it in ch:
+        match = next((e for e in shows.listing(slug) if e["date"] == it["date"]), None)
+        if not match:
+            continue
+        it["description"] = shows.description(slug, match["id"])
+        it["page"] = f"https://radio357.pl/podcasty/audycje/{slug}/odcinek/{match['id']}/"
+        it["guid"] = f"radio357-{slug}-{match['id']}"
+        it["generic"] = False
+        log(f"{slug}: upgraded generic item {it['file']}")
+    with open(items_path(slug), "w") as f:
+        json.dump(items, f, ensure_ascii=False, indent=1)
+    meta = {"title": slug, "description": "", "cover": "", "author": "Radio 357"}
+    feeds.build(slug, meta, items)
 
 
 def daemon():
@@ -166,23 +192,28 @@ def daemon():
         log("startup EPG refresh done")
     except Exception as e:
         log(f"startup EPG refresh failed: {e}")
+    last_ref = datetime.now(TZ)
     while True:
         if os.path.exists(STOPFLAG):
             time.sleep(10)
             continue
         sel = load_selection()
+        for sl in sel["shows"]:
+            if sel["shows"][sl].get("enabled"):
+                upgrade_generic(sl)
         snap = epg.latest()
         stale = not snap or max(d["date"] for d in snap["days"]) < datetime.now(TZ).date().isoformat()
-        if stale:
-            log("EPG snapshot missing or expired, fetching")
+        if stale or (last_ref and (datetime.now(TZ) - last_ref).total_seconds() > 3 * 3600):
+            log("EPG snapshot missing, expired or older than 3h, fetching")
             try:
                 epg.refresh()
+                last_ref = datetime.now(TZ)
             except Exception as e:
                 log(f"EPG fetch failed: {e}")
                 time.sleep(3600)
                 continue
         now = datetime.now(TZ)
-        wins = [(dt, s) for dt, s in windows(sel) if dt > now]
+        wins = [(dt, s) for dt, s in windows(sel) if dt > now - timedelta(minutes=15)]
         if not wins:
             log("no upcoming windows; sleeping 5m")
             time.sleep(300)
@@ -190,10 +221,12 @@ def daemon():
         wins.sort(key=lambda x: x[0])
         dt, s = wins[0]
         # end = next slot same day, else +60m
-        day = next(d for d in epg.latest()["days"] if d["date"] == dt.date().isoformat())
+        day = next(d for d in epg.latest()["days"]
+                   if any(x["time"] == s["time"] and x.get("air", d["date"]) == dt.date().isoformat() for x in d["slots"]))
         idx = next(i for i, x in enumerate(day["slots"]) if x["time"] == s["time"])
-        end = (datetime.fromisoformat(f"{day['date']}T{day['slots'][idx+1]['time']}:00").replace(tzinfo=TZ)
-               if idx + 1 < len(day["slots"]) else dt + timedelta(minutes=60))
+        nxt = next((x for x in day["slots"][idx + 1:] if x["time"] > s["time"]), None)
+        end = (datetime.fromisoformat(f"{day['date']}T{nxt['time']}:00").replace(tzinfo=TZ)
+               if nxt else dt + timedelta(minutes=60))
         tail = sel["shows"].get(s["slug"], {}).get("tail_min", sel["global"].get("tail_min", 2))
         secs = int((end - dt).total_seconds()) + tail * 60
         cover, desc = shows.show_meta(s["slug"])
@@ -202,6 +235,9 @@ def daemon():
         log(f"window {s['slug']} {dt} +{secs}s")
         time.sleep(max(0, (dt - now).total_seconds()))
         path = os.path.join(show_dir(s["slug"]), dt.strftime("%Y-%m-%d") + ".mp3")
+        cf = os.path.join(APP, f"cancel-{s['slug']}")
+        if os.path.exists(cf):
+            os.remove(cf)
         cancelled = False
         for attempt in range(3):
             if record(path, secs):

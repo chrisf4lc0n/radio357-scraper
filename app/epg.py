@@ -9,6 +9,10 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Warsaw")
+
+
+def log(m):
+    print(f"[{datetime.now(TZ).isoformat(timespec='seconds')}] {m}", flush=True)
 RAMOWKA = os.environ.get("R357_RAMOWKA", "https://radio357.pl/ramowka/")
 APP = os.environ.get("R357_APP", "/app")
 
@@ -39,9 +43,18 @@ def _resolve(label, today):
     if label == "Wczoraj":
         return today - timedelta(days=1)
     try:
-        return datetime.strptime(f"{label}.{today.year}", "%d.%m.%Y").date()
+        d, m = label.split(".")
+        day, month = int(d), int(m)
     except ValueError:
         return None
+    for year in (today.year, today.year + 1, today.year - 1):
+        try:
+            cand = datetime(year, month, day).date()
+        except ValueError:
+            continue
+        if abs((cand - today).days) <= 200:
+            return cand
+    return None
 
 
 def parse(h):
@@ -59,12 +72,13 @@ def parse(h):
             title = re.search(r'podcastSubTitle[^>]*>(.*?)</h3>', el, re.S)
             cover = re.search(r'<img[^>]+src="(https://media\.radio357\.pl/[^"]+)"', el)
             author = re.search(r'podcastAuthor[^>]*>([^<]+)', el)
-            if not tm or not href:
+            if not tm:
                 continue
-            slug = href.group(1).rstrip("/").split("/")[-1]
+            slug = href.group(1).rstrip("/").split("/")[-1] if href else ""
             slots.append({
                 "time": tm.group(1),
                 "slug": slug,
+                "air": (date + timedelta(days=1)).isoformat() if tm.group(1) < "05:00" else date.isoformat(),
                 "title": html.unescape(re.sub(r"<[^>]+>", "", title.group(1))).strip() if title else slug,
                 "cover": html.unescape(cover.group(1)) if cover else "",
                 "author": html.unescape(author.group(1)).strip() if author else "",
@@ -76,7 +90,11 @@ def parse(h):
 
 def refresh():
     snap = parse(http_get(RAMOWKA))
-    path = os.path.join(APP, "epg", f"epg-{datetime.now(TZ).date().isoformat()}.json")
+    today = datetime.now(TZ).date()
+    if len(snap) < 5 or max(d["date"] for d in snap) < today.isoformat():
+        log(f"EPG page rejected (stale or too short: {len(snap)} days), keeping last good snapshot")
+        return False
+    path = os.path.join(APP, "epg", f"epg-{today.isoformat()}.json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         json.dump({"fetched": datetime.now(TZ).isoformat(timespec="seconds"), "days": snap}, f, ensure_ascii=False)

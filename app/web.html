@@ -168,7 +168,7 @@ async function autoSave(){
   document.querySelectorAll('input[data-slug]').forEach(i=>{
     sel[i.dataset.slug]=Object.assign({},sel[i.dataset.slug],{enabled:i.checked});
     const ret=document.querySelector(`input[type=number][data-ret="${i.dataset.slug}"]`);
-    if(ret){ if(ret.value) sel[i.dataset.slug].max_episodes=+ret.value; else delete sel[i.dataset.slug].max_episodes; }
+    if(ret){ sel[i.dataset.slug].max_episodes = ret.value ? +ret.value : null; }
   });
   DATA.sel=sel;
   await save();

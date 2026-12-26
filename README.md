@@ -1,6 +1,6 @@
 # Radio 357 Scraper
 
-**Version 0.2.8.3** — prebuilt image on every tag: `ghcr.io/chrisf4lc0n/radio357-scraper:v0.2`
+**Version 0.3** — prebuilt image on every tag: `ghcr.io/chrisf4lc0n/radio357-scraper:v0.2`
 (built by GitHub Actions on `v*` tags; `:latest` tracks the newest tag).
 
 Unofficial recorder for [Radio 357](https://radio357.pl) live streams. It watches the

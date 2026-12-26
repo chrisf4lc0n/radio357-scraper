@@ -1,6 +1,7 @@
 """Web UI + API for the Radio 357 scraper."""
 import json
 import os
+import re
 from datetime import datetime
 
 from fastapi import FastAPI
@@ -78,6 +79,8 @@ def api_episodes(slug: str):
 
 @app.delete("/api/episode")
 def api_delete_episode(slug: str, file: str):
+    if not re.fullmatch(r"[a-z0-9-]+", slug or ""):
+        return {"ok": False, "error": "bad slug"}
     d = os.path.join(STREAMS, slug)
     p = os.path.join(d, os.path.basename(file))
     if os.path.exists(p):
@@ -106,6 +109,8 @@ def api_delete_episode(slug: str, file: str):
 @app.delete("/api/episodes")
 def api_delete_all_episodes(slug: str):
     import shutil
+    if not re.fullmatch(r"[a-z0-9-]+", slug or ""):
+        return {"ok": False, "error": "bad slug"}
     open(os.path.join(DATA, f"cancel-{slug}"), "w").close()
     removed = []
     for d in (os.path.join(STREAMS, slug), os.path.join(DATA, slug)):
@@ -119,6 +124,8 @@ def api_delete_all_episodes(slug: str):
 @app.delete("/api/show")
 def api_delete_show(slug: str):
     import shutil
+    if not re.fullmatch(r"[a-z0-9-]+", slug or ""):
+        return {"ok": False, "error": "bad slug"}
     open(os.path.join(DATA, f"cancel-{slug}"), "w").close()
     for d in (os.path.join(STREAMS, slug), os.path.join(DATA, slug)):
         if os.path.isdir(d):
