@@ -167,7 +167,7 @@ def windows(sel):
 def upgrade_generic(slug):
     """Re-scrape metadata for items recorded before the site listed the episode."""
     items = load_items(slug)
-    ch = [it for it in items if it.get("generic") or not it.get("description")]
+    ch = [it for it in items if it.get("generic") or not it.get("description") or "\r" in it.get("description", "")]
     if not ch:
         return
     snap = epg.latest() or {"days": []}
@@ -179,6 +179,9 @@ def upgrade_generic(slug):
         if not it["description"]:
             iso = f"{it['date'][6:]}-{it['date'][3:5]}-{it['date'][0:2]}"
             it["description"] = next((s["desc"] for d in snap["days"] if d["date"] == iso for s in d["slots"] if s["slug"] == slug and s.get("desc")), "")
+        it["description"] = re.sub(r"\r", "", it["description"])
+        it["description"] = re.sub(r"[ \t]+", " ", it["description"])
+        it["description"] = re.sub(r"\n\s*\n+", "\n", it["description"]).strip()
         it["page"] = f"https://radio357.pl/podcasty/audycje/{slug}/odcinek/{match['id']}/"
         it["guid"] = f"radio357-{slug}-{match['id']}"
         it["generic"] = False

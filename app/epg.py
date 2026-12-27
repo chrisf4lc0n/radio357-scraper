@@ -75,13 +75,14 @@ def parse(h):
             if not tm:
                 continue
             slug = href.group(1).rstrip("/").split("/")[-1] if href else ""
-            am = re.search(r'<a[^>]*href="/podcasty/[^"]+"[^>]*>(.*?)</a>', body, re.S)
+            am = re.search(r'<a[^>]*href="/podcasty/[^"]+"[^>]*>(.*?)</a>', el, re.S)
             desc = ""
             if am:
                 d = re.sub(r"<b>.*?</b>", " ", am.group(1), flags=re.S)
                 d = re.sub(r"<br\s*/?>|</p>", "\n", d)
                 d = re.sub(r"<[^>]+>", " ", d)
-                desc = re.sub(r"[ \t]+", " ", html.unescape(d)).strip()
+                desc = re.sub(r"[ \t\r]+", " ", html.unescape(d)).strip()
+                desc = re.sub(r"\n\s*\n+", "\n", desc).strip()
             slots.append({
                 "time": tm.group(1),
                 "slug": slug,
