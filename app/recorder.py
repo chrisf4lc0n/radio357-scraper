@@ -1,6 +1,7 @@
 """Scheduler daemon: record selected shows' EPG windows, scrape, build feeds, retain."""
 import json
 import os
+import re
 import socket
 import subprocess
 import time
