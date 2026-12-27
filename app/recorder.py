@@ -104,7 +104,7 @@ def probe(path):
         return None
 
 
-def postproc(slug, meta, dt, end):
+def postproc(slug, meta, dt, end, desc=""):
     """Scrape that day's episode, append item, apply retention, rebuild feed."""
     date_str = dt.strftime("%d.%m.%Y")
     hhmm = dt.strftime("%H%M")
@@ -113,13 +113,13 @@ def postproc(slug, meta, dt, end):
         iso = dt.strftime("%Y-%m-%d")
         match = next((e for e in shows.listing(slug) if e["date"] == date_str), None)
         if match:
-            title, desc = match["title"] or meta["title"], shows.description(slug, match["id"])
+            title, desc = match["title"] or meta["title"], shows.description(slug, match["id"]) or desc
             page, minutes = f"https://radio357.pl/podcasty/audycje/{slug}/odcinek/{match['id']}/", match["minutes"]
             guid = f"radio357-{slug}-{match['id']}"
             generic = False
         else:
             log(f"{slug}: no site episode for {date_str}, generic item")
-            title, desc, page, minutes, guid = meta["title"], "", f"https://radio357.pl/podcasty/audycje/{slug}/", 60, f"radio357-{slug}-{iso}"
+            title, page, minutes, guid = meta["title"], f"https://radio357.pl/podcasty/audycje/{slug}/", 60, f"radio357-{slug}-{iso}"
             generic = True
         fname = f"{iso}.mp3"
         path = os.path.join(show_dir(slug), fname)
@@ -167,7 +167,7 @@ def windows(sel):
 def upgrade_generic(slug):
     """Re-scrape metadata for items recorded before the site listed the episode."""
     items = load_items(slug)
-    ch = [it for it in items if it.get("generic")]
+    ch = [it for it in items if it.get("generic") or not it.get("description")]
     if not ch:
         return
     snap = epg.latest() or {"days": []}
@@ -175,7 +175,10 @@ def upgrade_generic(slug):
         match = next((e for e in shows.listing(slug) if e["date"] == it["date"]), None)
         if not match:
             continue
-        it["description"] = shows.description(slug, match["id"])
+        it["description"] = shows.description(slug, match["id"]) or it.get("description", "")
+        if not it["description"]:
+            iso = f"{it['date'][6:]}-{it['date'][3:5]}-{it['date'][0:2]}"
+            it["description"] = next((s["desc"] for d in snap["days"] if d["date"] == iso for s in d["slots"] if s["slug"] == slug and s.get("desc")), "")
         it["page"] = f"https://radio357.pl/podcasty/audycje/{slug}/odcinek/{match['id']}/"
         it["guid"] = f"radio357-{slug}-{match['id']}"
         it["generic"] = False
@@ -200,7 +203,10 @@ def daemon():
         sel = load_selection()
         for sl in sel["shows"]:
             if sel["shows"][sl].get("enabled"):
-                upgrade_generic(sl)
+                try:
+                    upgrade_generic(sl)
+                except Exception as e:
+                    log(f"upgrade_generic {sl} failed: {e}")
         snap = epg.latest()
         stale = not snap or max(d["date"] for d in snap["days"]) < datetime.now(TZ).date().isoformat()
         if stale or (last_ref and (datetime.now(TZ) - last_ref).total_seconds() > 3 * 3600):
@@ -254,7 +260,7 @@ def daemon():
             continue
         if cancelled:
             continue
-        postproc(s["slug"], meta, dt, end)
+        postproc(s["slug"], meta, dt, end, s.get("desc", ""))
 
 
 if __name__ == "__main__":

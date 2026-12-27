@@ -75,6 +75,13 @@ def parse(h):
             if not tm:
                 continue
             slug = href.group(1).rstrip("/").split("/")[-1] if href else ""
+            am = re.search(r'<a[^>]*href="/podcasty/[^"]+"[^>]*>(.*?)</a>', body, re.S)
+            desc = ""
+            if am:
+                d = re.sub(r"<b>.*?</b>", " ", am.group(1), flags=re.S)
+                d = re.sub(r"<br\s*/?>|</p>", "\n", d)
+                d = re.sub(r"<[^>]+>", " ", d)
+                desc = re.sub(r"[ \t]+", " ", html.unescape(d)).strip()
             slots.append({
                 "time": tm.group(1),
                 "slug": slug,
@@ -82,6 +89,7 @@ def parse(h):
                 "title": html.unescape(re.sub(r"<[^>]+>", "", title.group(1))).strip() if title else slug,
                 "cover": html.unescape(cover.group(1)) if cover else "",
                 "author": html.unescape(author.group(1)).strip() if author else "",
+                "desc": desc,
             })
         if date and slots and not any(o["date"] == date.isoformat() for o in out):
             out.append({"date": date.isoformat(), "day": abbr, "slots": slots})

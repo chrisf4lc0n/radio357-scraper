@@ -50,7 +50,10 @@ def show_meta(slug):
 
 
 def description(slug, eid):
-    h = http_get(f"{BASE}{slug}/odcinek/{eid}/")
+    try:
+        h = http_get(f"{BASE}{slug}/odcinek/{eid}/")
+    except Exception:
+        return ""
     m = re.search(r'id="descWrap">(.*?)</div>', h, re.S)
     if not m:
         return ""
