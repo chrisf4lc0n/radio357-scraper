@@ -121,7 +121,7 @@ def postproc(slug, meta, dt, end):
             log(f"{slug}: no site episode for {date_str}, generic item")
             title, desc, page, minutes, guid = meta["title"], "", f"https://radio357.pl/podcasty/audycje/{slug}/", 60, f"radio357-{slug}-{iso}"
             generic = True
-        fname = f"{iso}-{hhmm}.mp3"
+        fname = f"{iso}.mp3"
         path = os.path.join(show_dir(slug), fname)
         items.append({"date": date_str, "time": hhmm, "title": f"{iso} — {title}", "description": desc,
                       "page": page, "file": fname, "size": os.path.getsize(path),
