@@ -114,7 +114,7 @@ def postproc(slug, meta, dt, end, desc=""):
         iso = dt.strftime("%Y-%m-%d")
         match = next((e for e in shows.listing(slug) if e["date"] == date_str), None)
         if match:
-            title, desc = match["title"] or meta["title"], shows.description(slug, match["id"]) or desc
+            title, desc = match["title"] or meta["title"], shows.description(slug, match["id"]) or match.get("desc") or desc
             page, minutes = f"https://radio357.pl/podcasty/audycje/{slug}/odcinek/{match['id']}/", match["minutes"]
             guid = f"radio357-{slug}-{match['id']}"
             generic = False
@@ -122,7 +122,7 @@ def postproc(slug, meta, dt, end, desc=""):
             log(f"{slug}: no site episode for {date_str}, generic item")
             title, page, minutes, guid = meta["title"], f"https://radio357.pl/podcasty/audycje/{slug}/", 60, f"radio357-{slug}-{iso}"
             generic = True
-        fname = f"{iso}.mp3"
+        fname = f"{iso}-{hhmm}.mp3"
         path = os.path.join(show_dir(slug), fname)
         items.append({"date": date_str, "time": hhmm, "title": f"{iso} — {title}", "description": desc,
                       "page": page, "file": fname, "size": os.path.getsize(path),
@@ -139,13 +139,15 @@ def postproc(slug, meta, dt, end, desc=""):
         real = [i for i in items if i not in tests]
         for old in real[cap:]:
             p = os.path.join(show_dir(slug), old["file"])
-            if os.path.exists(p):
+            if os.path.exists(p) and not any(i["file"] == old["file"] for i in items[:cap]):
                 os.remove(p)
-            log(f"{slug}: retention pruned {old['file']}")
+                log(f"{slug}: retention pruned {old['file']}")
         items = tests + real[:cap]
     os.makedirs(os.path.dirname(items_path(slug)), exist_ok=True)
     with open(items_path(slug), "w") as f:
         json.dump(items, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(show_dir(slug), "meta.json"), "w") as f:
+        json.dump(meta, f, ensure_ascii=False)
     feeds.build(slug, meta, items)
     log(f"{slug}: feed rebuilt, {len(items)} episodes")
 
@@ -189,7 +191,10 @@ def upgrade_generic(slug):
         log(f"{slug}: upgraded generic item {it['file']}")
     with open(items_path(slug), "w") as f:
         json.dump(items, f, ensure_ascii=False, indent=1)
-    meta = {"title": slug, "description": "", "cover": "", "author": "Radio 357"}
+    try:
+        meta = json.load(open(os.path.join(show_dir(slug), "meta.json")))
+    except Exception:
+        meta = {"title": slug, "description": "", "cover": "", "author": "Radio 357"}
     feeds.build(slug, meta, items)
 
 
@@ -244,7 +249,7 @@ def daemon():
                 "author": s.get("author", "Radio 357")}
         log(f"window {s['slug']} {dt} +{secs}s")
         time.sleep(max(0, (dt - now).total_seconds()))
-        path = os.path.join(show_dir(s["slug"]), dt.strftime("%Y-%m-%d") + ".mp3")
+        path = os.path.join(show_dir(s["slug"]), dt.strftime("%Y-%m-%d-%H%M") + ".mp3")
         cf = os.path.join(APP, f"cancel-{s['slug']}")
         if os.path.exists(cf):
             os.remove(cf)

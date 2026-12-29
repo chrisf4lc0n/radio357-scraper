@@ -2,6 +2,12 @@
 import html
 import re
 import urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+
+def log(m):
+    print(f"[{datetime.now(ZoneInfo('Europe/Warsaw')).isoformat(timespec='seconds')}] {m}", flush=True)
 
 BASE = "https://radio357.pl/podcasty/audycje/"
 
@@ -22,11 +28,17 @@ def listing(slug):
         m = re.search(r'podcastTime">\s*([0-9]{2}\.[0-9]{2}\.[0-9]{4}),\s*(\d+)', body)
         t = re.search(r'podcastSubTitle[^>]*>(.*?)</h3>', body, re.S)
         a = re.search(r'podcastAuthor[^>]*>\s*(?:<[^>]+>\s*)*([^<]+)', body)
+        d = re.search(r'class="podcastDesc"[^>]*>(.*?)</div>', body, re.S)
         if not m:
             continue
+        desc = ""
+        if d:
+            desc = html.unescape(re.sub(r"<[^>]+>", " ", d.group(1)))
+            desc = re.sub(r"\s*…?\s*więcej\s*$", "", desc.strip()).strip()
         eps.append({"id": eid, "date": m.group(1), "minutes": int(m.group(2)),
                     "title": html.unescape(re.sub(r"<[^>]+>", "", t.group(1))).strip() if t else "",
-                    "author": html.unescape(a.group(1)).strip() if a else ""})
+                    "author": html.unescape(a.group(1)).strip() if a else "",
+                    "desc": desc})
     return eps
 
 
@@ -52,7 +64,8 @@ def show_meta(slug):
 def description(slug, eid):
     try:
         h = http_get(f"{BASE}{slug}/odcinek/{eid}/")
-    except Exception:
+    except Exception as e:
+        log(f"{slug}: episode page {eid} fetch failed: {e}")
         return ""
     m = re.search(r'id="descWrap">(.*?)</div>', h, re.S)
     if not m:
