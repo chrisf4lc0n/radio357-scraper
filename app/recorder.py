@@ -116,7 +116,7 @@ def postproc(slug, meta, dt, end, desc=""):
         if match:
             title, desc = match["title"] or meta["title"], shows.description(slug, match["id"]) or match.get("desc") or desc
             page, minutes = f"https://radio357.pl/podcasty/audycje/{slug}/odcinek/{match['id']}/", match["minutes"]
-            guid = f"radio357-{slug}-{match['id']}"
+            guid = f"radio357-{slug}-{match['id']}-{hhmm}"
             generic = False
         else:
             log(f"{slug}: no site episode for {date_str}, generic item")
@@ -131,7 +131,7 @@ def postproc(slug, meta, dt, end, desc=""):
                       "pubdate": format_datetime(dt)})
     def _iso(d):
         return d[6:10] + '-' + d[3:5] + '-' + d[0:2] if '.' in d else d
-    items.sort(key=lambda x: _iso(x["date"]), reverse=True)
+    items.sort(key=lambda x: (_iso(x["date"]), x.get("time", "")), reverse=True)
     sel = load_selection()
     cap = sel["shows"].get(slug, {}).get("max_episodes", sel["global"].get("max_episodes"))
     if cap:
@@ -178,7 +178,8 @@ def upgrade_generic(slug):
         match = next((e for e in shows.listing(slug) if e["date"] == it["date"]), None)
         if not match:
             continue
-        it["description"] = shows.description(slug, match["id"]) or it.get("description", "")
+        it["description"] = shows.description(slug, match["id"]) or match.get("desc") or it.get("description", "")
+        it["title"] = f"{it['date']} — {match['title']}" if match.get("title") else it["title"]
         if not it["description"]:
             iso = f"{it['date'][6:]}-{it['date'][3:5]}-{it['date'][0:2]}"
             it["description"] = next((s["desc"] for d in snap["days"] if d["date"] == iso for s in d["slots"] if s["slug"] == slug and s.get("desc")), "")
