@@ -90,19 +90,16 @@ def api_delete_episode(slug: str, file: str):
         json.dump(items, f, ensure_ascii=False, indent=1)
     log(f"episode deleted: {slug}/{os.path.basename(file)}")
     snap = epg.latest() or {"days": []}
-    try:
-        meta = json.load(open(os.path.join(show_dir(slug), "meta.json")))
-    except Exception:
-        meta = {"title": slug, "description": "", "cover": ""}
-        for day in snap["days"]:
-            for s in day["slots"]:
-                if s["slug"] == slug:
-                    meta = {"title": s["title"], "description": s.get("author", ""),
-                            "cover": s.get("cover", ""), "author": s.get("author", "Radio 357")}
+    meta = {"title": slug, "description": "", "cover": ""}
+    for day in snap["days"]:
+        for s in day["slots"]:
+            if s["slug"] == slug:
+                meta = {"title": s["title"], "description": s.get("author", ""),
+                        "cover": s.get("cover", ""), "author": s.get("author", "Radio 357")}
     feeds.build(slug, meta, items)
     if not items:
         d = os.path.join(STREAMS, slug)
-        if os.path.isdir(d) and set(os.listdir(d)) <= {"feed.xml", "meta.json"}:
+        if os.path.isdir(d) and set(os.listdir(d)) <= {"feed.xml"}:
             import shutil
             shutil.rmtree(d)
             log(f"episode deleted: {slug} folder removed (empty)")

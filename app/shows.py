@@ -52,7 +52,7 @@ def show_meta(slug):
     for m in re.finditer(r'<img[^>]+src="(https://media\.radio357\.pl/[^"]+)"', html):
         u = m.group(1)
         if "social_" not in u and "placement/" not in u:
-            cover = html.unescape(u)
+            cover = u
             break
     desc = ""
     m = re.search(r'id="descWrap">(.*?)</div>', html, re.S)
